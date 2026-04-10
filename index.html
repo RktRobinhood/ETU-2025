@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ETU Action Plan Form</title>
+  <style>
+    :root {
+      --bg: #f7f4f2;
+      --card: #ffffff;
+      --text: #1f1f1f;
+      --muted: #666;
+      --accent: #e8702d;
+      --accent-dark: #c85e23;
+      --border: #e5d7d0;
+      --shadow: 0 10px 25px rgba(0,0,0,0.08);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .hero {
+      background: var(--accent);
+      color: white;
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
+      line-height: 1.15;
+    }
+
+    .hero p {
+      margin: 6px 0;
+      font-size: 1rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 46px;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .primary:hover { background: var(--accent-dark); }
+
+    .secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .status {
+      font-size: 0.95rem;
+      color: var(--muted);
+      margin: 6px 0 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(0,0,0,0.03);
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.2rem, 3vw, 1.5rem);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .field small {
+      display: block;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    textarea, input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea {
+      min-height: 88px;
+      resize: vertical;
+    }
+
+    .footer-note {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 10px;
+    }
+
+    @media (min-width: 700px) {
+      .grid.two {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>ETU Action Plan Form</h1>
+      <p>For each area, write short and concrete suggestions.</p>
+      <p>Answers are saved automatically on this device, so you can return if the page closes by accident.</p>
+    </div>
+
+    <div class="card">
+      <div class="grid two">
+        <div class="field">
+          <label for="studentName">Student name</label>
+          <input id="studentName" type="text" placeholder="Enter your name" />
+        </div>
+        <div class="field">
+          <label for="className">Class / group</label>
+          <input id="className" type="text" placeholder="Enter class or group" />
+        </div>
+      </div>
+      <div class="status" id="saveStatus">Autosave ready.</div>
+      <div class="toolbar">
+        <button class="primary" id="downloadBtn" type="button">Download as text file</button>
+        <button class="secondary" id="copyBtn" type="button">Copy text</button>
+        <button class="secondary" id="clearBtn" type="button">Clear saved answers</button>
+      </div>
+      <div class="footer-note">Recommended format: 1–2 short points per box.</div>
+    </div>
+
+    <form id="actionPlanForm">
+      <div id="sections"></div>
+    </form>
+  </div>
+
+  <script>
+    const SECTION_TITLES = [
+      'Learning Environment',
+      'Students’ Motivation and Efforts',
+      'Self-Rated Student Performance',
+      'Class Relations',
+      'Wellbeing',
+      'Support from Home',
+      'Work Pressure',
+      'Bullying, Harassment, etc.'
+    ];
+
+    const PROMPTS = [
+      { key: 'you', label: 'What should you do?' },
+      { key: 'council', label: 'What should the student council do?' },
+      { key: 'teachers', label: 'What should the teachers do?' },
+      { key: 'management', label: 'What should the management do?' }
+    ];
+
+    const STORAGE_KEY = 'etu_action_plan_form_v1';
+    const statusEl = document.getElementById('saveStatus');
+    const sectionsEl = document.getElementById('sections');
+    const formEl = document.getElementById('actionPlanForm');
+
+    function slugify(text) {
+      return text.toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    }
+
+    function buildForm() {
+      SECTION_TITLES.forEach((title, index) => {
+        const slug = slugify(title);
+        const card = document.createElement('section');
+        card.className = 'card';
+
+        const heading = document.createElement('h2');
+        heading.textContent = `${index + 1}. ${title}`;
+        card.appendChild(heading);
+
+        const grid = document.createElement('div');
+        grid.className = 'grid';
+
+        PROMPTS.forEach(prompt => {
+          const field = document.createElement('div');
+          field.className = 'field';
+
+          const label = document.createElement('label');
+          const id = `${slug}__${prompt.key}`;
+          label.setAttribute('for', id);
+          label.textContent = prompt.label;
+
+          const textarea = document.createElement('textarea');
+          textarea.id = id;
+          textarea.name = id;
+          textarea.placeholder = 'Write a short, concrete answer...';
+          textarea.setAttribute('data-field', id);
+
+          field.appendChild(label);
+          field.appendChild(textarea);
+          grid.appendChild(field);
+        });
+
+        card.appendChild(grid);
+        sectionsEl.appendChild(card);
+      });
+    }
+
+    function getFormData() {
+      const data = {
+        studentName: document.getElementById('studentName').value.trim(),
+        className: document.getElementById('className').value.trim(),
+        sections: {}
+      };
+
+      SECTION_TITLES.forEach(title => {
+        const slug = slugify(title);
+        data.sections[title] = {};
+        PROMPTS.forEach(prompt => {
+          const id = `${slug}__${prompt.key}`;
+          const el = document.getElementById(id);
+          data.sections[title][prompt.key] = el.value.trim();
+        });
+      });
+
+      return data;
+    }
+
+    function saveData() {
+      const data = getFormData();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      const now = new Date();
+      statusEl.textContent = `Saved locally at ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`;
+    }
+
+    function loadData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+
+      try {
+        const data = JSON.parse(raw);
+        document.getElementById('studentName').value = data.studentName || '';
+        document.getElementById('className').value = data.className || '';
+
+        SECTION_TITLES.forEach(title => {
+          const slug = slugify(title);
+          const section = (data.sections && data.sections[title]) || {};
+          PROMPTS.forEach(prompt => {
+            const id = `${slug}__${prompt.key}`;
+            const el = document.getElementById(id);
+            if (el) el.value = section[prompt.key] || '';
+          });
+        });
+
+        statusEl.textContent = 'Recovered saved answers from this device.';
+      } catch (err) {
+        statusEl.textContent = 'Could not load saved answers.';
+      }
+    }
+
+    function formatOutput() {
+      const data = getFormData();
+      const lines = [];
+      lines.push('ETU Action Plan');
+      lines.push('================');
+      lines.push(`Student name: ${data.studentName || ''}`);
+      lines.push(`Class / group: ${data.className || ''}`);
+      lines.push('');
+
+      SECTION_TITLES.forEach((title, index) => {
+        const section = data.sections[title];
+        lines.push(`${index + 1}. ${title}`);
+        lines.push(`- You: ${section.you || ''}`);
+        lines.push(`- Student council: ${section.council || ''}`);
+        lines.push(`- Teachers: ${section.teachers || ''}`);
+        lines.push(`- Management: ${section.management || ''}`);
+        lines.push('');
+      });
+
+      return lines.join('\n');
+    }
+
+    function downloadTextFile() {
+      const text = formatOutput();
+      const name = (document.getElementById('studentName').value || 'student').trim().replace(/[^a-z0-9]+/gi, '_');
+      const filename = `${name || 'student'}_etu_action_plan.txt`;
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function copyText() {
+      const text = formatOutput();
+      try {
+        await navigator.clipboard.writeText(text);
+        statusEl.textContent = 'Text copied to clipboard.';
+      } catch (err) {
+        statusEl.textContent = 'Copy failed. Please use Download as text file instead.';
+      }
+    }
+
+    function clearSavedData() {
+      const ok = window.confirm('Clear all saved answers from this device?');
+      if (!ok) return;
+      localStorage.removeItem(STORAGE_KEY);
+      formEl.reset();
+      statusEl.textContent = 'Saved answers cleared.';
+    }
+
+    buildForm();
+    loadData();
+
+    document.getElementById('downloadBtn').addEventListener('click', downloadTextFile);
+    document.getElementById('copyBtn').addEventListener('click', copyText);
+    document.getElementById('clearBtn').addEventListener('click', clearSavedData);
+
+    document.addEventListener('input', (event) => {
+      if (event.target.matches('textarea, input')) saveData();
+    });
+  </script>
+</body>
+</html>
